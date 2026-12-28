@@ -35,5 +35,52 @@ namespace BookNest.Client.Services.Categories
 
 
 
+
+
+        // Creates a new category by sending a POST request to the Categories API
+        public async Task<CategoryResponse> CreateAsync(CreateCategoryRequest request)
+        {
+            // Sends the category data to the API and retrieves the created category
+            var response = await _httpClient.PostAsJsonAsync("api/Categories", request);
+
+            // Throws an exception if the API returns an unsuccessful status code.
+            response.EnsureSuccessStatusCode();
+
+            // Deserializes the response body into a CategoryResponse object
+            var createdCategory = await response.Content.ReadFromJsonAsync<CategoryResponse>();
+
+            // Returns the created category or throws an exception if the response body is empty.
+            return createdCategory
+                ?? throw new InvalidOperationException("The API returned an empty response.");
+        }
+
+
+
+
+        // Updates an existing category through the Categories API
+        public async Task UpdateAsync(int categoryId, UpdateCategoryRequest request)
+        {
+            // Sends a PUT request to the API
+            var response = await _httpClient.PutAsJsonAsync(
+                $"api/Categories/{categoryId}",
+                request);
+
+            // Throws an exception if the API returns an unsuccessful status code
+            response.EnsureSuccessStatusCode();
+        }
+
+
+
+
+        // // Deletes an existing category through the Categories API
+        public async Task DeleteAsync(int categoryId)
+        {
+            // Sends a DELETE request to the API
+            var response = await _httpClient.DeleteAsync(
+                $"api/Categories/{categoryId}");
+
+            // Throws an exception if the API returns an unsuccessful status code
+            response.EnsureSuccessStatusCode();
+        }
     }
 }
