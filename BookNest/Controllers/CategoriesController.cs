@@ -83,15 +83,25 @@ namespace BookNest.Controllers
         [HttpPost]
         public async Task<ActionResult<CategoryResponse>> CreateCategory([FromBody] CreateCategoryRequest request)
         {
-            //Maps request data from user to database Category entity.
+            //Maps request data from user to database Category entity
             var category = new Category
             {
                 Title = request.Title
             };
 
 
-            // Calls the service to create a new category in the database.
+            // Calls the service to create a new category in the database
             var createdCategory = await _service.CreateCategoryAsync(category);
+
+
+            // Return 409 Conflict if the title already exists.
+            if (createdCategory == null)
+            {
+                return Conflict(new
+                {
+                    Message = "A category with this title already exists."
+                });
+            }
 
 
             // Maps createdCategory entity to response DTO.
@@ -101,7 +111,8 @@ namespace BookNest.Controllers
                 Title = createdCategory.Title
             };
 
-            // Returns a 201 Created response and provides information about the created resource.
+
+            // Returns a 201 Created response and provides information about the created resource
             return CreatedAtAction(
                 nameof(GetCategory), 
                 new { id = response.CategoryId }, 

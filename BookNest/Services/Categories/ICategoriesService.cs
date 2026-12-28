@@ -15,7 +15,7 @@ namespace BookNest.Services.Categories
 
 
         // Creates a new category and returns the created entity
-        Task<Category> CreateCategoryAsync (Category category);
+        Task<Category?> CreateCategoryAsync (Category category);
 
 
         // Updates an existing category and returns the updated entity

@@ -1,8 +1,6 @@
 ﻿using BookNest.Data;
-using BookNest.DTOs.Categories;
 using BookNest.Models;
-using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookNest.Services.Categories
@@ -48,16 +46,43 @@ namespace BookNest.Services.Categories
 
 
         // Creates a new category and returns the created entity
-        public async Task<Category> CreateCategoryAsync(Category category)
+        // Returns null if a category with the same title already exists.
+        public async Task<Category?> CreateCategoryAsync(Category category)
         {
+            // Remove leading and trailing spaces.
+            category.Title = category.Title.Trim();
+
+
+            // Check whether the title already exists.
+            var titleExists = await _context.Categories
+                .AnyAsync(c => c.Title == category.Title);
+            if (titleExists)
+            {
+                return null;
+            }
+
+
             // Mark the category as added in the DbContext
             _context.Categories.Add(category);
 
-            // Save the changes to the database.
-            await _context.SaveChangesAsync();
 
-            // Return the created category, including its generated ID.
-            return category;
+            try
+            {
+                // Save the changes to the database.
+                await _context.SaveChangesAsync();
+
+
+                // Return the created category, including its generated ID.
+                return category;
+            }
+            catch (DbUpdateException ex)
+            when(ex.GetBaseException() is SqlException sqlEx 
+            && (sqlEx.Number == 2601 || sqlEx.Number == 2627))
+            {
+                // Handle duplicate title caused by concurrent requests.
+                return null;
+            }
+            
 
         }
 
