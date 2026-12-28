@@ -1,0 +1,1345 @@
+﻿@page "/authors"
+
+@using BookNest.Client.Models.Authors
+@using BookNest.Client.Services.Authors
+@using Microsoft.AspNetCore.Components
+@using System.Net
+
+@inject AuthorsApiService AuthorsService
+
+<PageTitle>Authors | BookNest</PageTitle>
+
+
+@* ------------------------------------- *@
+@* Code related to authors list page *@
+@* ------------------------------------- *@
+
+<!-- Content -->
+<div class="container-xxl flex-grow-1 container-p-y">
+
+    <!-- Authors DataTable -->
+    <div class="card">
+        <div class="card-datatable table-responsive pt-0">
+            <div class="dataTables_wrapper dt_bootstrap5 no-footer">
+
+                <!-- Card Header -->
+                <div class="card-header flex-column flex-md-row">
+
+                    <div class="head-label text-center">
+                        <h5 class="card-title mb-0">
+                            Authors
+                        </h5>
+                    </div>
+
+                    <div class="dt-action-buttons text-end pt-3 pt-md-0">
+                        <div class="dt-buttons btn-group flex-wrap">
+
+                            <!-- Add New Author -->
+                            <button class="btn btn-secondary create-new btn-primary"
+                                    type="button"
+                                    @onclick="OpenAddAuthorModal">
+
+                                <span>
+                                    <i class="ti ti-plus me-sm-1"></i>
+
+                                    <span class="d-none d-sm-inline-block">
+                                        Add New Author
+                                    </span>
+                                </span>
+
+                            </button>
+
+                        </div>
+                    </div>
+
+                </div>
+                <!-- / Card Header -->
+                <!-- Table controls -->
+                <div class="row">
+
+                    <!-- Page size selection -->
+                    <div class="col-sm-12 col-md-6">
+                        <div class="dataTables_length">
+                            <label>
+                                Show
+
+                                <select class="form-select"
+                                        @bind="PageSize"
+                                        @bind:after="OnPageSizeChanged">
+
+                                    <option value="7">7</option>
+                                    <option value="10">10</option>
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                    <option value="75">75</option>
+                                    <option value="100">100</option>
+
+                                </select>
+
+                                entries
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Search input -->
+                    <div class="col-sm-12 col-md-6 d-flex justify-content-center justify-content-md-end">
+                        <div class="dataTables_filter">
+                            <label>
+                                Search:
+
+                                <input type="search"
+                                       class="form-control"
+                                       placeholder="Search Authors..."
+                                       value="@SearchTerm"
+                                       @oninput="OnSearchChanged" />
+                            </label>
+                        </div>
+                    </div>
+
+                </div>
+                <!-- / Table controls -->
+                <!-- Authors table -->
+                <table class="datatables-basic table dataTable no-footer dtr-column">
+
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>First Name</th>
+                            <th>Last Name</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        @if (IsLoading)
+                        {
+                            <tr>
+                                <td colspan="4" class="text-center py-4">
+
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+
+                                    <div class="mt-2">
+                                        Loading authors...
+                                    </div>
+
+                                </td>
+                            </tr>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                        {
+                            <tr>
+                                <td colspan="4" class="text-center text-danger py-4">
+
+                                    @ErrorMessage
+
+                                    <div class="mt-2">
+                                        <button class="btn btn-sm btn-outline-primary"
+                                                @onclick="LoadAuthorsAsync">
+                                            Try Again
+                                        </button>
+                                    </div>
+
+                                </td>
+                            </tr>
+                        }
+                        else if (!FilteredAuthors.Any())
+                        {
+                            <tr>
+                                <td colspan="4" class="text-center py-4">
+                                    No authors found.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var author in PagedAuthors)
+                            {
+                                <tr>
+                                    <td>@author.AuthorId</td>
+                                    <td>@author.FirstName</td>
+                                    <td>@author.LastName</td>
+
+                                    <td>
+                                        <div class="d-inline-flex">
+
+                                            <button type="button"
+                                                    class="btn btn-sm btn-icon"
+                                                    title="Edit author"
+                                                    @onclick="() => OpenEditAuthorModal(author)">
+                                                <i class="ti ti-pencil"></i>
+                                            </button>
+
+                                            <button type="button"
+                                                    class="btn btn-sm btn-icon"
+                                                    title="Delete author"
+                                                    @onclick="() => ShowDeleteAuthorConfirmation(author)">
+                                                <i class="ti ti-trash"></i>
+                                            </button>
+
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        }
+
+                    </tbody>
+                </table>
+                <!-- / Authors table -->
+                <!-- Table footer -->
+                <div class="row mx-2 mt-3">
+
+                    <!-- Records information -->
+                    <div class="col-sm-12 col-md-6">
+                        <div class="dataTables_info"
+                             role="status"
+                             aria-live="polite">
+
+                            @if (!IsLoading && string.IsNullOrWhiteSpace(ErrorMessage))
+                            {
+                                <span>
+                                    Showing @ShowingFrom to @ShowingTo of @FilteredAuthors.Count entries
+                                </span>
+                            }
+
+                        </div>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="col-sm-12 col-md-6">
+                        <div class="dataTables_paginate paging_simple_numbers">
+
+                            <ul class="pagination justify-content-md-end">
+
+                                <!-- Previous button -->
+                                <li class="paginate_button page-item @(CurrentPage <= 1 ? "disabled" : "")">
+
+                                    <button class="page-link"
+                                            @onclick="PreviousPage"
+                                            disabled="@(CurrentPage <= 1)">
+                                        Previous
+                                    </button>
+
+                                </li>
+
+                                <!-- Page numbers -->
+                                @for (int page = 1; page <= TotalPages; page++)
+                                {
+                                    var pageNumber = page;
+
+                                    <li class="paginate_button page-item @(CurrentPage == pageNumber ? "active" : "")">
+
+                                        <button class="page-link"
+                                                @onclick="() => CurrentPage = pageNumber">
+                                            @pageNumber
+                                        </button>
+
+                                    </li>
+                                }
+
+                                <!-- Next button -->
+                                <li class="paginate_button page-item @(CurrentPage >= TotalPages ? "disabled" : "")">
+
+                                    <button class="page-link"
+                                            @onclick="NextPage"
+                                            disabled="@(CurrentPage >= TotalPages)">
+                                        Next
+                                    </button>
+
+                                </li>
+
+                            </ul>
+
+                        </div>
+                    </div>
+
+                </div>
+                <!-- / Table footer -->
+
+
+            </div>
+        </div>
+    </div>
+    <!-- / Authors DataTable -->
+
+</div>
+<!-- / Content -->
+
+<div class="content-backdrop fade"></div>
+
+
+
+
+
+
+
+
+
+
+
+
+@* -------------------------------------------------------------------------------- *@
+@* Code related to Add Author Modal(by clicking on "Add New Author" button) *@
+@* -------------------------------------------------------------------------------- *@
+@if (IsAddAuthorModalOpen)
+{
+    <!-- Modal -->
+    <div class="modal fade show d-block"
+         id="modalCenter"
+         tabindex="-1"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="addAuthorModalTitle">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+
+                <!-- Modal header -->
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addAuthorModalTitle">
+                        Add New Author
+                    </h5>
+
+                    <button type="button"
+                            class="btn-close"
+                            aria-label="Close"
+                            @onclick="CloseAddAuthorModal">
+                    </button>
+                </div>
+                <!-- / Modal header -->
+                <!-- Modal body -->
+                <div class="modal-body">
+
+                    <!-- First Name input -->
+                    <div class="row">
+                        <div class="col mb-3">
+                            <label for="authorFirstName" class="form-label">
+                                First Name
+                            </label>
+
+                            <input type="text"
+                                   id="authorFirstName"
+                                   class="form-control"
+                                   placeholder="Enter author firstname"
+                                   value="@NewAuthorFirstName"
+                                   @oninput="OnAuthorFirstNameInput" />
+
+
+                            @if (!string.IsNullOrWhiteSpace(AuthorFirstNameError))
+                            {
+                                <div class="text-danger mt-1">
+                                    @AuthorFirstNameError
+                                </div>
+                            }
+
+
+                        </div>
+                    </div>
+                    <!-- / First Name input-->
+
+                    <!-- Last Name input -->
+                    <div class="row">
+                        <div class="col mb-3">
+
+                            <label for="authorLastName" class="form-label">
+                                Last Name
+                            </label>
+
+                            <input type="text"
+                                   id="authorLastName"
+                                   class="form-control"
+                                   placeholder="Enter author lastname"
+                                   value="@NewAuthorLastName"
+                                   @oninput="OnAuthorLastNameInput" />
+
+                            @if (!string.IsNullOrWhiteSpace(AuthorLastNameError))
+                            {
+                                <div class="text-danger mt-1">
+                                    @AuthorLastNameError
+                                </div>
+                            }
+
+                        </div>
+                    </div>
+                    <!-- / Last Name input -->
+
+
+                    <!-- API error message -->
+                    @* Displays an API error message if author creation fails *@
+                    @if (!string.IsNullOrWhiteSpace(SaveAuthorError))
+                    {
+                        <div class="alert alert-danger mt-3" role="alert">
+                            @SaveAuthorError
+                        </div>
+                    }
+                    <!-- / API error message -->
+
+
+
+
+                </div>
+                <!-- / Modal body -->
+                <!-- Modal footer -->
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-label-secondary waves-effect"
+                            @onclick="CloseAddAuthorModal"
+                            disabled="@IsSavingAuthor">
+                        Close
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-primary waves-effect waves-light"
+                            @onclick="SaveAuthor"
+                            disabled="@IsSavingAuthor">
+
+                        @* Displays a loading indicator while the author is being saved. *@
+                        @if (IsSavingAuthor)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            <span>Saving...</span>
+                        }
+                        else
+                        {
+                            <span>Save</span>
+                        }
+
+                    </button>
+
+                </div>
+                <!-- / Modal footer -->
+
+
+            </div>
+        </div>
+    </div>
+    <!-- / Modal -->
+
+
+    <div class="modal-backdrop fade show"></div>
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@* -------------------------------------------------------------------------------- *@
+@* Code related to Edit Author Modal (by clicking on "Edit Author" icon) *@
+@* -------------------------------------------------------------------------------- *@
+
+@if (IsEditAuthorModalOpen)
+{
+    <!-- Modal -->
+    <div class="modal fade show d-block"
+         id="editAuthorModal"
+         tabindex="-1"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="editAuthorModalTitle">
+
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+
+                <!-- Modal header -->
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editAuthorModalTitle">
+                        Edit Author
+                    </h5>
+
+                    <button type="button"
+                            class="btn-close"
+                            aria-label="Close"
+                            @onclick="CloseEditAuthorModal"
+                            disabled="@IsUpdatingAuthor">
+                    </button>
+                </div>
+                <!-- / Modal header -->
+                <!-- Modal body -->
+                <div class="modal-body">
+                    <div class="row">
+
+                        <div class="col mb-3">
+                            <label for="editAuthorFirstName" class="form-label">
+                                First Name
+                            </label>
+
+                            <input type="text"
+                                   id="editAuthorFirstName"
+                                   class="form-control"
+                                   placeholder="Enter author's first name"
+                                   @bind="EditAuthorFirstName"
+                                   @bind:event="oninput"
+                                   @bind:after="ClearEditAuthorErrors" />
+
+                            @if (!string.IsNullOrWhiteSpace(EditAuthorFirstNameError))
+                            {
+                                <div class="text-danger mt-1">
+                                    @EditAuthorFirstNameError
+                                </div>
+                            }
+                        </div>
+
+                        <div class="col mb-3">
+                            <label for="editAuthorLastName" class="form-label">
+                                Last Name
+                            </label>
+
+                            <input type="text"
+                                   id="editAuthorLastName"
+                                   class="form-control"
+                                   placeholder="Enter author's last name"
+                                   @bind="EditAuthorLastName"
+                                   @bind:event="oninput"
+                                   @bind:after="ClearEditAuthorErrors" />
+
+                            @if (!string.IsNullOrWhiteSpace(EditAuthorLastNameError))
+                            {
+                                <div class="text-danger mt-1">
+                                    @EditAuthorLastNameError
+                                </div>
+                            }
+
+                            @* Displays an API error message if author update fails *@
+                            @if (!string.IsNullOrWhiteSpace(UpdateAuthorError))
+                            {
+                                <div class="alert alert-danger mt-3" role="alert">
+                                    @UpdateAuthorError
+                                </div>
+                            }
+                        </div>
+
+                    </div>
+                </div>
+                <!-- / Modal body -->
+                <!-- Modal footer -->
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-label-secondary waves-effect"
+                            @onclick="CloseEditAuthorModal"
+                            disabled="@IsUpdatingAuthor">
+                        Close
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-primary waves-effect waves-light"
+                            @onclick="UpdateAuthor"
+                            disabled="@IsUpdatingAuthor">
+
+                        @* Displays a loading indicator while the author is being updated. *@
+                        @if (IsUpdatingAuthor)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1" role="status"></span>
+                            <span>Updating...</span>
+                        }
+                        else
+                        {
+                            <span>Save</span>
+                        }
+
+                    </button>
+
+                </div>
+                <!-- / Modal footer -->
+
+            </div>
+        </div>
+    </div>
+    <!-- / Modal -->
+
+    <div class="modal-backdrop fade show"></div>
+}
+
+
+
+
+
+
+
+
+
+
+
+
+@* -------------------------------------------------------------------------------- *@
+@* Code related to Delete Author Modal (by clicking on "Delete Author" icon) *@
+@* -------------------------------------------------------------------------------- *@
+
+@if (IsDeleteAuthorModalVisible && SelectedAuthor != null)
+{
+    <div class="modal fade show d-block" tabindex="-1"
+         style="background-color: rgba(0,0,0,0.5);"
+         role="dialog">
+
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">Confirm Delete</h5>
+
+                    <button type="button" class="btn-close"
+                            aria-label="Close"
+                            @onclick="CloseDeleteAuthorConfirmation"
+                            disabled="@IsDeletingAuthor">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <p>
+                        Are you sure you want to delete
+                        <strong>@SelectedAuthor.FirstName @SelectedAuthor.LastName</strong>?
+                    </p>
+
+                    <p class="text-muted mb-0">
+                        This action cannot be undone.
+                    </p>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-label-secondary"
+                            @onclick="CloseDeleteAuthorConfirmation"
+                            disabled="@IsDeletingAuthor">
+                        Cancel
+                    </button>
+
+                    <button type="button" class="btn btn-danger"
+                            @onclick="ConfirmDeleteAuthor"
+                            disabled="@IsDeletingAuthor">
+
+                        @if (IsDeletingAuthor)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                            <span>Deleting...</span>
+                        }
+                        else
+                        {
+                            <span>Delete</span>
+                        }
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+
+
+
+
+
+
+
+
+
+
+
+
+@code {
+
+    /// <summary>
+    /// Logic related to the authors list page.
+    /// </summary>
+
+
+    // Stores the list of authors retrieved from the API.
+    private List<AuthorResponse> AuthorsList = new();
+
+    // Indicates whether authors are currently being loaded.
+    private bool IsLoading = true;
+
+    // Stores an error message if loading authors fails.
+    private string? ErrorMessage;
+
+    // Stores search text entered by the user.
+    private string SearchTerm = string.Empty;
+
+    // Defines the maximum number of authors displayed per page.
+    private int PageSize = 10;
+
+    // Tracks the current page number in the pagination system.
+    private int CurrentPage = 1;
+
+
+    // Runs when the component is initialized.
+    // Loads the authors from the API before displaying the page.
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAuthorsAsync();
+    }
+
+
+    // Retrieves all authors from the API.
+    // Updates the loading state and handles potential errors.
+    private async Task LoadAuthorsAsync()
+    {
+        // Displays the loading indicator and clears previous errors.
+        IsLoading = true;
+        ErrorMessage = null;
+
+        try
+        {
+            // Fetches authors using the authors API service.
+            AuthorsList = await AuthorsService.GetAllAsync();
+
+            // Resets pagination to the first page after loading authors.
+            CurrentPage = 1;
+        }
+        catch (Exception)
+        {
+            // Displays an error message if the API request fails.
+            ErrorMessage = "Failed to load authors. Please try again.";
+        }
+        finally
+        {
+            // Hides the loading indicator whether the request succeeds or fails.
+            IsLoading = false;
+        }
+    }
+
+
+    // Handles changes in the search input.
+    // Resets pagination to the first page when the search term changes.
+    private void OnSearchChanged(ChangeEventArgs e)
+    {
+        SearchTerm = e.Value?.ToString() ?? string.Empty;
+        CurrentPage = 1;
+    }
+
+
+    // Returns authors matching the search term.
+    // Searches both first name and last name without case sensitivity.
+    private List<AuthorResponse> FilteredAuthors =>
+        AuthorsList
+            .Where(author =>
+                string.IsNullOrWhiteSpace(SearchTerm)
+                || (author.FirstName?.Contains(
+                    SearchTerm.Trim(),
+                    StringComparison.OrdinalIgnoreCase) ?? false)
+                || (author.LastName?.Contains(
+                    SearchTerm.Trim(),
+                    StringComparison.OrdinalIgnoreCase) ?? false))
+            .ToList();
+
+
+    // Calculates the total number of pages.
+    // Returns at least one page, even when there are no authors.
+    private int TotalPages =>
+        Math.Max(1, (int)Math.Ceiling(
+            FilteredAuthors.Count / (double)PageSize));
+
+
+    // Returns authors belonging to the current page.
+    private List<AuthorResponse> PagedAuthors =>
+        FilteredAuthors
+            .Skip((CurrentPage - 1) * PageSize)
+            .Take(PageSize)
+            .ToList();
+
+
+    // Calculates the index of the first displayed author.
+    // Returns zero when there are no matching authors.
+    private int ShowingFrom =>
+        FilteredAuthors.Count == 0
+            ? 0
+            : (CurrentPage - 1) * PageSize + 1;
+
+
+    // Calculates the index of the last displayed author.
+    private int ShowingTo =>
+        Math.Min(CurrentPage * PageSize, FilteredAuthors.Count);
+
+
+    // Navigates to the previous page if one exists.
+    private void PreviousPage()
+    {
+        if (CurrentPage > 1)
+        {
+            CurrentPage--;
+        }
+    }
+
+
+    // Navigates to the next page if one exists.
+    private void NextPage()
+    {
+        if (CurrentPage < TotalPages)
+        {
+            CurrentPage++;
+        }
+    }
+
+
+    // Resets pagination when the page size changes.
+    private void OnPageSizeChanged()
+    {
+        CurrentPage = 1;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    /// <summary>
+    ///  Logic related to adding "Add Author" modal
+    /// </summary>
+
+    // Indicates whether "Add Author" modal is currently open
+    private bool IsAddAuthorModalOpen = false;
+
+    // Stores the firstname entered for the new author
+    private string NewAuthorFirstName = string.Empty;
+
+    // Stores the lastname entered for the new author
+    private string NewAuthorLastName = string.Empty;
+
+    // Stores validation error message for author firstname
+    private string? AuthorFirstNameError;
+
+    // Stores validation error message for author lastname
+    private string? AuthorLastNameError;
+
+    // Indicates whether an author creation request is currently in progress
+    private bool IsSavingAuthor = false;
+
+    // Stores an error message if author creation fails
+    private string? SaveAuthorError;
+
+
+    // Opens "Add Author" modal by setting its visibility state to true
+    private void OpenAddAuthorModal()
+    {
+        NewAuthorFirstName = string.Empty;
+        NewAuthorLastName = string.Empty;
+
+        AuthorFirstNameError = null;
+        AuthorLastNameError = null;
+
+        SaveAuthorError = null;
+
+        IsAddAuthorModalOpen = true;
+    }
+
+
+    // Closes "Add Author" modal by setting its visibility state to false
+    private void CloseAddAuthorModal()
+    {
+
+        // Prevents closing the modal while the save request is in progress.
+        if (IsSavingAuthor)
+        {
+            return;
+        }
+
+        IsAddAuthorModalOpen = false;
+    }
+
+
+    // Validates the author firstname and lastname before sending the creation request
+    private bool ValidateAuthor()
+    {
+
+        // Clears previous validation errors.
+        AuthorFirstNameError = null;
+        AuthorLastNameError = null;
+
+        bool isValid = true;
+
+
+        // Validates the author's first name.
+        if (string.IsNullOrWhiteSpace(NewAuthorFirstName))
+        {
+            AuthorFirstNameError = "Author firstname is required.";
+            isValid = false;
+        }
+        else if (NewAuthorFirstName.Trim().Length > 100)
+        {
+            AuthorFirstNameError = "Author firstname cannot exceed 100 characters.";
+            isValid = false;
+        }
+
+
+
+
+        // Validates the author's last name.
+        if (string.IsNullOrWhiteSpace(NewAuthorLastName))
+        {
+            AuthorLastNameError = "Author lastname is required.";
+            isValid = false;
+        }
+        else if (NewAuthorLastName.Trim().Length > 100)
+        {
+            AuthorLastNameError = "Author lastname cannot exceed 100 characters.";
+            isValid = false;
+        }
+
+
+        return isValid;
+    }
+
+
+
+
+
+    // Creates a new author by sending the form data to the API
+    private async Task SaveAuthor()
+    {
+        // Prevents multiple submission while a request is in progress
+        if (IsSavingAuthor)
+        {
+            return;
+        }
+
+
+        // Stops the operation if the form data is invalid.
+        if (!ValidateAuthor())
+        {
+            return;
+        }
+
+
+        // Indicates that the saving operation has started.
+        IsSavingAuthor = true;
+
+
+        // Clears any previous API error message.
+        SaveAuthorError = null;
+
+
+        try
+        {
+            // Creates a request object containing the author's information
+            var request = new CreateAuthorRequest
+            {
+                FirstName = NewAuthorFirstName.Trim(),
+                LastName = NewAuthorLastName.Trim()
+            };
+
+            // Sends the creation request to the Authors API
+            var createdAuthor = await AuthorsService.CreateAsync(request);
+
+            // Adds the newly created author to the existing list
+            AuthorsList.Add(createdAuthor);
+
+            // Clears the search term so the newly created author is visible.
+            SearchTerm = string.Empty;
+
+
+            // Navigates to the last page to display the newly created author.
+            CurrentPage = TotalPages;
+
+
+            // Closes the modal after successful creation.
+            IsAddAuthorModalOpen = false;
+
+
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            // Displays an error if an author with the same first and last name already exists.
+            SaveAuthorError = "An author with this first name and last name already exists.";
+
+        }
+        catch (HttpRequestException)
+        {
+            // Displays a general API error
+            SaveAuthorError = "Failed to create author. Please try again.";
+        }
+        catch (Exception)
+        {
+            // Handles unexpected errors
+            SaveAuthorError = "An unexpected error occurred. Please try again.";
+        }
+        finally
+        {
+            // Resets the saving state after the request completes.
+            IsSavingAuthor = false;
+        }
+
+
+    }
+
+
+    // Updates the author's first name and clears its validation error.
+    private void OnAuthorFirstNameInput(ChangeEventArgs e)
+    {
+        NewAuthorFirstName = e.Value?.ToString() ?? string.Empty;
+
+        AuthorFirstNameError = null;
+
+
+        // Clears the previous API error when the user changes the input.
+        SaveAuthorError = null;
+    }
+
+
+    // Updates the author's last name and clears its validation error.
+    private void OnAuthorLastNameInput(ChangeEventArgs e)
+    {
+        NewAuthorLastName = e.Value?.ToString() ?? string.Empty;
+
+        AuthorLastNameError = null;
+
+
+        // Clears the previous API error when the user changes the input.
+        SaveAuthorError = null;
+    }
+
+
+
+
+
+
+
+
+
+
+    /// <summary>
+    /// Logic related to editing an existing Author
+    /// </summary>
+
+
+    // Indicates whether the Edit Author modal is open
+    private bool IsEditAuthorModalOpen = false;
+
+
+    // Stores the ID of the author being edited
+    private int EditingAuthorId;
+
+
+    // Stores the updated author's first name
+    private string EditAuthorFirstName = string.Empty;
+
+
+    // Stores the updated author's last name
+    private string EditAuthorLastName = string.Empty;
+
+
+    // Stores validation error messages
+    private string? EditAuthorFirstNameError;
+    private string? EditAuthorLastNameError;
+
+
+    // Indicates whether the update request is in progress
+    private bool IsUpdatingAuthor = false;
+
+
+    // Stores an API error message
+    private string? UpdateAuthorError;
+
+
+
+    // Opens the Edit Author modal
+    private void OpenEditAuthorModal(AuthorResponse author)
+    {
+        // Stores the selected author's ID
+        EditingAuthorId = author.AuthorId;
+
+        // Loads the current author's first name into the input
+        EditAuthorFirstName = author.FirstName ?? string.Empty;
+
+        // Loads the current author's last name into the input
+        EditAuthorLastName = author.LastName ?? string.Empty;
+
+        // Clears previous validation and API errors
+        EditAuthorFirstNameError = null;
+        EditAuthorLastNameError = null;
+        UpdateAuthorError = null;
+
+        // Opens the modal
+        IsEditAuthorModalOpen = true;
+    }
+
+
+
+    // Closes the Edit Author modal
+    private void CloseEditAuthorModal()
+    {
+        IsEditAuthorModalOpen = false;
+    }
+
+
+
+    // Clears validation and API errors when the user edits the inputs
+    private void ClearEditAuthorErrors()
+    {
+        EditAuthorFirstNameError = null;
+        EditAuthorLastNameError = null;
+        UpdateAuthorError = null;
+    }
+
+
+
+    // Validates the author information before sending the update request
+    private bool ValidateEditAuthor()
+    {
+        bool isValid = true;
+
+
+        // Checks whether the first name is empty or contains only whitespace
+        if (string.IsNullOrWhiteSpace(EditAuthorFirstName))
+        {
+            EditAuthorFirstNameError = "First name is required.";
+            isValid = false;
+        }
+        // Checks whether the first name exceeds the maximum allowed length
+        else if (EditAuthorFirstName.Trim().Length > 100)
+        {
+            EditAuthorFirstNameError = "First name cannot exceed 100 characters.";
+            isValid = false;
+        }
+        else
+        {
+            EditAuthorFirstNameError = null;
+        }
+
+
+
+        // Checks whether the last name is empty or contains only whitespace
+        if (string.IsNullOrWhiteSpace(EditAuthorLastName))
+        {
+            EditAuthorLastNameError = "Last name is required.";
+            isValid = false;
+        }
+        // Checks whether the last name exceeds the maximum allowed length
+        else if (EditAuthorLastName.Trim().Length > 100)
+        {
+            EditAuthorLastNameError = "Last name cannot exceed 100 characters.";
+            isValid = false;
+        }
+        else
+        {
+            EditAuthorLastNameError = null;
+        }
+
+
+        return isValid;
+    }
+
+
+
+    // Updates an existing author by sending the form data to the API
+    private async Task UpdateAuthor()
+    {
+        // Prevents multiple submissions while a request is in progress
+        if (IsUpdatingAuthor)
+        {
+            return;
+        }
+
+
+        // Stops the operation if the author information is invalid
+        if (!ValidateEditAuthor())
+        {
+            return;
+        }
+
+
+        // Indicates that the Edit Author request has started
+        IsUpdatingAuthor = true;
+
+
+        // Clears any previous API error message
+        UpdateAuthorError = null;
+
+
+        try
+        {
+            // Creates a request object containing the updated author information
+            var request = new UpdateAuthorRequest
+            {
+                FirstName = EditAuthorFirstName.Trim(),
+                LastName = EditAuthorLastName.Trim()
+            };
+
+
+            // Sends the update request to the Authors API
+            await AuthorsService.UpdateAsync(EditingAuthorId, request);
+
+
+            // Finds the author that was updated
+            var authorIndex = AuthorsList.FindIndex(
+                author => author.AuthorId == EditingAuthorId);
+
+
+            // Updates the author in the existing list
+            if (authorIndex >= 0)
+            {
+                AuthorsList[authorIndex] = new AuthorResponse
+                {
+                    AuthorId = EditingAuthorId,
+                    FirstName = request.FirstName,
+                    LastName = request.LastName
+                };
+            }
+
+
+            // Closes the modal after successful update
+            CloseEditAuthorModal();
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            UpdateAuthorError =
+                "The author information is invalid.";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            UpdateAuthorError =
+                "The author could not be found. It may have been deleted.";
+        }
+        catch (HttpRequestException)
+        {
+            UpdateAuthorError =
+                "Failed to update author. Please try again.";
+        }
+        catch (Exception)
+        {
+            UpdateAuthorError =
+                "An unexpected error occurred. Please try again.";
+        }
+        finally
+        {
+            // Resets the updating state
+            IsUpdatingAuthor = false;
+        }
+    }
+
+
+
+
+
+
+
+
+
+    /// <summary>
+    /// Logic related to deleting an Author
+    /// </summary>
+
+    // Indicates whether an author deletion request is currently in progress
+    private bool IsDeletingAuthor = false;
+
+    // Stores an error message if author deletion fails
+    private string? DeleteAuthorError;
+
+    // Controls the visibility of the delete confirmation modal
+    private bool IsDeleteAuthorModalVisible = false;
+
+    // Stores the author selected for deletion
+    private AuthorResponse? SelectedAuthor;
+
+
+    // Opens the delete confirmation modal
+    private void ShowDeleteAuthorConfirmation(AuthorResponse author)
+    {
+        SelectedAuthor = author;
+        DeleteAuthorError = null;
+        IsDeleteAuthorModalVisible = true;
+    }
+
+
+    // Closes the delete confirmation modal
+    private void CloseDeleteAuthorConfirmation()
+    {
+        if (IsDeletingAuthor)
+            return;
+
+        IsDeleteAuthorModalVisible = false;
+        SelectedAuthor = null;
+        DeleteAuthorError = null;
+    }
+
+
+    // Confirms the deletion of the selected author
+    private async Task ConfirmDeleteAuthor()
+    {
+        if (SelectedAuthor == null)
+            return;
+
+        int authorId = SelectedAuthor.AuthorId;
+
+        await DeleteAuthor(authorId);
+
+        if (DeleteAuthorError == null)
+        {
+            IsDeleteAuthorModalVisible = false;
+            SelectedAuthor = null;
+        }
+    }
+
+
+    // Deletes an existing author through the Authors API
+    private async Task DeleteAuthor(int authorId)
+    {
+        // Prevents multiple delete requests at the same time
+        if (IsDeletingAuthor)
+        {
+            return;
+        }
+
+        IsDeletingAuthor = true;
+
+        DeleteAuthorError = null;
+
+        try
+        {
+            // Sends the delete request to the API
+            await AuthorsService.DeleteAsync(authorId);
+
+            // Removes the deleted author from the existing list
+            AuthorsList.RemoveAll(
+                author => author.AuthorId == authorId);
+
+            // Adjusts the current page if it becomes empty after deletion
+            if (CurrentPage > TotalPages)
+            {
+                CurrentPage = TotalPages;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            DeleteAuthorError =
+                "Failed to delete author. Please try again.";
+        }
+        catch (Exception)
+        {
+            DeleteAuthorError =
+                "An unexpected error occurred. Please try again.";
+        }
+        finally
+        {
+            IsDeletingAuthor = false;
+        }
+    }
+
+
+
+
+
+}
