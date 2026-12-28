@@ -1,5 +1,6 @@
 
 using BookNest.Data;
+using BookNest.Services.Authors;
 using BookNest.Services.Categories;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,7 @@ namespace BookNest
             //...
             //Register services that we want to use in controllers
             builder.Services.AddScoped<ICategoriesService, CategoriesService>();
-
+            builder.Services.AddScoped<IAuthorsService, AuthorsService>();
 
 
             builder.Services.AddControllers();
