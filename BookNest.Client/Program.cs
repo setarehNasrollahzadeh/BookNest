@@ -1,4 +1,5 @@
 using BookNest.Client.Components;
+using BookNest.Client.Services.Authors;
 using BookNest.Client.Services.Categories;
 
 namespace BookNest.Client
@@ -31,9 +32,12 @@ namespace BookNest.Client
             //...
             // Registers CategoriesApiService
             builder.Services.AddScoped<CategoriesApiService>();
+            // Registers AuthorsApiService
+            builder.Services.AddScoped<AuthorsApiService>();
 
 
             var app = builder.Build();
+
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
