@@ -3,13 +3,17 @@
 @using BookNest.Client.Models.Categories
 @using BookNest.Client.Services.Categories
 @using Microsoft.AspNetCore.Components
+@using System.Net
 @inject CategoriesApiService CategoriesService
 
 <PageTitle>Categories | BookNest</PageTitle>
 
 
-<!-- Content -->
+@* ------------------------------------- *@
+@* Code related to categories list page *@
+@* ------------------------------------- *@
 
+<!-- Content -->
 <div class="container-xxl flex-grow-1 container-p-y">
 
 	<!-- DataTable with Buttons -->
@@ -38,11 +42,11 @@
 								</button>
 							</div>
 							<!-- Add new category -->
-							<button class="btn btn-secondary create-new btn-primary" type="button">
+							<button class="btn btn-secondary create-new btn-primary" type="button" @onclick="OpenAddCategoryModal">
 								<span>
 									<i class="ti ti-plus me-sm-1"></i>
 									<span class="d-none d-sm-inline-block">
-										Add New Record
+										Add New Category
 									</span>
 								</span>
 							</button>
@@ -54,6 +58,7 @@
 
 				<!-- Table controls -->
 				<div class="row">
+					<!-- Page size selection -->
 					<div class="col-sm-12 col-md-6">
 						<div class="dataTables_length">
 							<label>
@@ -70,6 +75,7 @@
 							</label>
 						</div>
 					</div>
+					<!-- Search input -->
 					<div class="col-sm-12 col-md-6 d-flex justify-content-center justify-content-md-end">
 						<div class="dataTables_filter">
 							<label>
@@ -80,6 +86,22 @@
 					</div>
 				</div>
 				<!-- / Table controls -->
+
+
+				@* shows in UI error related to delete category *@
+				@if (!string.IsNullOrWhiteSpace(DeleteCategoryError))
+				{
+					<div class="alert alert-danger alert-dismissible" role="alert">
+						@DeleteCategoryError
+
+						<button type="button"
+								class="btn-close"
+								aria-label="Close"
+								@onclick="() => DeleteCategoryError = null">
+						</button>
+					</div>
+				}
+
 
 
 				<!-- Categories table -->
@@ -158,11 +180,16 @@
 									</td>
 									<td>
 										<div class="d-inline-flex">
-											<button type="button" class="btn btn-sm btn-icon" title="Edit category">
+											<button type="button" class="btn btn-sm btn-icon" title="Edit category"
+											  @onclick="() => OpenEditCategoryModal(category)">
+												
 												<i class="ti ti-pencil"></i>
 											</button>
 
-											<button type="button" class="btn btn-sm btn-icon" title="Delete category">
+											<button type="button" class="btn btn-sm btn-icon" title="Delete category"
+													@onclick="() => ShowDeleteConfirmation(category)"
+												disabled = "@IsDeletingCategory">
+
 												<i class="ti ti-trash"></i>
 											</button>
 										</div>
@@ -234,48 +261,362 @@
 
 
 
+
+
+
+
+
+@* -------------------------------------------------------------------------------- *@
+@* Code related to Add Category Modal(by clicking on "Add New Category" button) *@
+@* -------------------------------------------------------------------------------- *@
+@if (IsAddCategoryModalOpen)
+{
+	<!-- Modal -->
+	<div class="modal fade show d-block"
+		 id="modalCenter"
+		 tabindex="-1"
+		 role="dialog"
+		 aria-modal="true"
+		 aria-labelledby="addCategoryModalTitle">
+		<div class="modal-dialog modal-dialog-centered" role="document">
+			<div class="modal-content">
+
+				<!-- Modal header -->
+				<div class="modal-header">
+					<h5 class="modal-title" id="addCategoryModalTitle">
+						Add New Category
+					</h5>
+
+					<button type="button"
+							class="btn-close"
+							aria-label="Close"
+							@onclick="CloseAddCategoryModal">
+					</button>
+				</div>
+				<!-- / Modal header -->
+
+				<!-- Modal body -->
+				<div class="modal-body">
+					<div class="row">
+						<div class="col mb-3">
+							<label for="categoryTitle" class="form-label">
+								Title
+							</label>
+
+							<input type="text"
+								   id="categoryTitle"
+								   class="form-control"
+								   placeholder="Enter category title" 
+								   value="@NewCategoryTitle"
+								   @oninput="OnCategoryTitleInput" />
+
+
+							@if (!string.IsNullOrWhiteSpace(CategoryTitleError))
+							{
+								<div class="text-danger mt-1">
+									@CategoryTitleError
+								</div>
+							}
+
+							@* Displays an API error message if category creation fails *@
+							@if (!string.IsNullOrWhiteSpace(SaveCategoryError))
+							{
+								<div class="alert alert-danger mt-3" role="alert">
+									@SaveCategoryError
+								</div>
+							}
+						</div>
+					</div>
+				</div>
+				<!-- / Modal body -->
+
+
+				<!-- Modal footer -->
+				<div class="modal-footer">
+					<button type="button"
+							class="btn btn-label-secondary waves-effect"
+							@onclick="CloseAddCategoryModal">
+						Close
+					</button>
+
+					<button type="button"
+							class="btn btn-primary waves-effect waves-light"
+							@onclick="SaveCategory"
+							disabled="@IsSavingCategory">
+
+						@* Displays a loading indicator while the category is being saved. *@
+						@if (IsSavingCategory)
+						{
+							<span class="spinner-border spinner-border-sm me-1" role="status"></span>
+							<span>Saving...</span>
+						}
+						else
+						{
+							<span>Save</span>
+						}
+
+					</button>
+				</div>
+				<!-- / Modal footer -->
+
+
+			</div>
+		</div>
+	</div>
+	<!-- / Modal -->
+
+
+	<div class="modal-backdrop fade show"></div>
+
+}
+
+
+
+
+
+
+
+
+
+
+@* -------------------------------------------------------------------------------- *@
+@* Code related to Edit Category Modal(by clicking on "Edit Category" icon) *@
+@* -------------------------------------------------------------------------------- *@
+
+@if(IsEditCategoryModalOpen)
+{
+	<!-- Modal -->
+	<div class="modal fade show d-block"
+		 id="editCategoryModal"
+		 tabindex="-1"
+		 role="dialog"
+		 aria-modal="true"
+		 aria-labelledby="editCategoryModalTitle">
+
+		<div class="modal-dialog modal-dialog-centered" role="document">
+			<div class="modal-content">
+
+				<!-- Modal header -->
+				<div class="modal-header">
+					<h5 class="modal-title" id="editCategoryModalTitle">
+						Edit Category
+					</h5>
+
+					<button type="button"
+							class="btn-close"
+							aria-label="Close"
+							@onclick="CloseEditCategoryModal">
+					</button>
+				</div>
+				<!-- / Modal header -->
+				<!-- Modal body -->
+				<div class="modal-body">
+					<div class="row">
+						<div class="col mb-3">
+							<label for="editCategoryTitle" class="form-label">
+								Title
+							</label>
+
+							<input type="text"
+								   id="editCategoryTitle"
+								   class="form-control"
+								   placeholder="Enter category title"
+								   @bind="EditCategoryTitle"
+								   @bind:event="oninput"
+								   @bind:after="ClearEditCategoryErrors" />
+
+
+							@if (!string.IsNullOrWhiteSpace(EditCategoryTitleError))
+							{
+								<div class="text-danger mt-1">
+									@EditCategoryTitleError
+								</div>
+							}
+
+							@* Displays an API error message if category update fails *@
+							@if (!string.IsNullOrWhiteSpace(UpdateCategoryError))
+							{
+								<div class="alert alert-danger mt-3" role="alert">
+									@UpdateCategoryError
+								</div>
+							}
+						</div>
+					</div>
+				</div>
+				<!-- / Modal body -->
+				<!-- Modal footer -->
+				<div class="modal-footer">
+					<button type="button"
+							class="btn btn-label-secondary waves-effect"
+							@onclick="CloseEditCategoryModal"
+					        disabled="@IsUpdatingCategory">
+						Close
+					</button>
+
+					<button type="button"
+							class="btn btn-primary waves-effect waves-light"
+							@onclick="UpdateCategory"
+							disabled="@IsUpdatingCategory">
+
+						@* Displays a loading indicator while the category is being updated. *@
+						@if (IsUpdatingCategory)
+						{
+							<span class="spinner-border spinner-border-sm me-1" role="status"></span>
+							<span>Updating...</span>
+						}
+						else
+						{
+							<span>Save</span>
+						}
+
+					</button>
+				</div>
+				<!-- / Modal footer -->
+
+
+			</div>
+		</div>
+	</div>
+	<!-- / Modal -->
+
+
+	<div class="modal-backdrop fade show"></div>
+}
+
+
+
+
+
+
+@* -------------------------------------------------------------------------------- *@
+@* Code related to Delete Category Modal(by clicking on "Delete Category" icon) *@
+@* -------------------------------------------------------------------------------- *@
+@if (IsDeleteModalVisible && SelectedCategory != null)
+{
+	<div class="modal fade show d-block" tabindex="-1"
+		 style="background-color: rgba(0,0,0,0.5);"
+		 role="dialog">
+
+		<div class="modal-dialog modal-dialog-centered" role="document">
+			<div class="modal-content">
+
+				<div class="modal-header">
+					<h5 class="modal-title">Confirm Delete</h5>
+
+					<button type="button" class="btn-close"
+							aria-label="Close"
+							@onclick="CloseDeleteConfirmation">
+					</button>
+				</div>
+
+				<div class="modal-body">
+					<p>
+						Are you sure you want to delete
+						<strong>@SelectedCategory.Title</strong>?
+					</p>
+					<p class="text-muted mb-0">
+						This action cannot be undone.
+					</p>
+				</div>
+
+				<div class="modal-footer">
+					<button type="button" class="btn btn-label-secondary"
+							@onclick="CloseDeleteConfirmation">
+						Cancel
+					</button>
+
+					<button type="button" class="btn btn-danger"
+							@onclick="ConfirmDelete"
+							disabled="@IsDeletingCategory">
+
+						@if (IsDeletingCategory)
+						{
+							<span class="spinner-border spinner-border-sm me-1"></span>
+							<span>Deleting...</span>
+
+						}
+						else
+						{
+							<span>Delete</span>
+						}
+					</button>
+				</div>
+
+			</div>
+		</div>
+	</div>
+}
+
+
+
+
+
+
+
 @code {
+
+	/// <summary>
+	/// Logic related to table of "categories list"
+	/// </summary>
+
+	// Stores list of categories retrieved from the API
 	private List<CategoryResponse> CategoryList = new();
 
+	// Indicates whether categories are currently being loaded
 	private bool IsLoading = true;
 
+	// Stores an error message if loading categories fails
 	private string? ErrorMessage;
 
+	// Stores search text entered by the user
 	private string SearchTerm = string.Empty;
 
+	// Defines maximum number of categories displayed per page
 	private int PageSize = 10;
 
+	// Tracks current page number in the pagination system
 	private int CurrentPage = 1;
 
 
+	// Runs when the component is initialized
+	// Loads the categories from the API before displaying the page
 	protected override async Task OnInitializedAsync()
 	{
 		await LoadCategoriesAsync();
 	}
 
 
+	//Retrieves all categories from the API
+	// Updates the loading state and handles potential errors
 	private async Task LoadCategoriesAsync()
 	{
+		// Displays the loading indicator and clears previous errors
 		IsLoading = true;
 		ErrorMessage = null;
 
 		try
 		{
+			// Fetches all categories using categories API service
 			CategoryList = await CategoriesService.GetAllAsync();
 
+			// Resets pagination to the first page after loading categories
 			CurrentPage = 1;
 		}
 		catch (Exception)
 		{
+			// Displays an error message if the API request fails
 			ErrorMessage = "Failed to load categories. Please try again.";
 		}
 		finally
 		{
+			// Hides the loading indicator whether request succeeds or fails
 			IsLoading = false;
 		}
 	}
 
 
+	// Returns categories that match search term
+	// The search is case-insensitive and matches category titles
 	private List<CategoryResponse> FilteredCategories =>
 	CategoryList
 		.Where(category => 
@@ -285,7 +626,7 @@
 					StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
 
 
-
+	// Returns only the categories that belong to current page
 	private List<CategoryResponse> PagedCategories =>
 	FilteredCategories
 		.Skip((CurrentPage - 1) * PageSize)
@@ -293,22 +634,27 @@
 		.ToList();
 
 
-
+	// Calculates total number of pages based on filtered category count
+	// Math.Max ensures that at least one page is available
 	private int TotalPages =>
-	   Math.Max(1, (int)Math.Ceiling(
-		   FilteredCategories.Count / (double)PageSize));
+				Math.Max(1, (int)Math.Ceiling(
+					FilteredCategories.Count / (double)PageSize));
 
 
+	// Calculates index of the first category displayed on current page
+	// Returns zero when there are no matching categories
 	private int ShowingFrom =>
 		FilteredCategories.Count == 0
 			? 0
 			: (CurrentPage - 1) * PageSize + 1;
 
 
+	// Calculates index of the last category displayed on current page
 	private int ShowingTo =>
 		Math.Min(CurrentPage * PageSize, FilteredCategories.Count);
 
 
+	// Moves to the previous page if current page is greater than one
 	private void PreviousPage()
 	{
 		if (CurrentPage > 1)
@@ -318,6 +664,7 @@
 	}
 
 
+	// Moves to the next page if current page is less than total page count
 	private void NextPage()
 	{
 		if (CurrentPage < TotalPages)
@@ -325,5 +672,443 @@
 			CurrentPage++;
 		}
 	}
+
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	///  Logic related to adding "Add Category" modal
+	/// </summary>
+
+	// Indicates whether "Add Category" modal is currently open
+	private bool IsAddCategoryModalOpen = false;
+
+	// Stores the title entered for the new category
+	private string NewCategoryTitle = string.Empty;
+
+	// Stores validation error message for category title
+	private string? CategoryTitleError;
+
+	// Indicates whether a category creation request is currently in progress
+	private bool IsSavingCategory = false;
+
+	// Stores an error message if category creation fails
+	private string? SaveCategoryError;
+
+
+	// Opens "Add Category" modal by setting its visibility state to true
+	private void OpenAddCategoryModal()
+	{
+		NewCategoryTitle = string.Empty;
+		CategoryTitleError = null;
+		SaveCategoryError = null;
+
+		IsAddCategoryModalOpen = true;
+	}
+
+
+	// Closes "Add Category" modal by setting its visibility state to false
+	private void CloseAddCategoryModal()
+	{
+		IsAddCategoryModalOpen = false;
+	}
+
+
+	// Validates the category title before sending the creation request
+	private bool ValidateCategory()
+	{
+		// Checks whether the category title is empty or contains only whitespace.
+		if (string.IsNullOrWhiteSpace(NewCategoryTitle))
+		{
+			CategoryTitleError = "Category title is required.";
+			return false;
+		}
+
+
+		// Checks whether the category title exceeds the maximum allowed length.
+		if (NewCategoryTitle.Trim().Length > 100)
+		{
+			CategoryTitleError = "Category title cannot exceed 100 characters.";
+			return false;
+		}
+
+
+		// Clears the validation error when the title is valid.
+		CategoryTitleError = null;
+
+
+		return true;
+	}
+
+
+	// Creates a new category by sending the form data to the API
+	private async Task SaveCategory()
+	{
+		// Prevents multiple submission while a request is in progress
+		if (IsSavingCategory)
+		{
+			return;
+		}
+
+
+		// Stops the operation if the category title is invalid.
+		if (!ValidateCategory())
+		{
+			return;
+		}
+
+
+		// Indicates that the category creation request has started.
+		IsSavingCategory = true;
+
+
+		// Clears any previous API error message.
+		SaveCategoryError = null;
+
+
+		try
+		{
+			// Creates a request object containing the new category title
+			var request = new CreateCategoryRequest
+			{
+				Title = NewCategoryTitle.Trim()
+			};
+
+			// Sends the creation request to the Categories API
+			var createdCategory = await CategoriesService.CreateAsync(request);
+
+			// Adds the newly created category to the existing list
+			CategoryList.Add(createdCategory);
+
+			// Closes the modal after successful creation.
+			CloseAddCategoryModal();
+		}
+		catch (HttpRequestException ex)
+			when (ex.StatusCode == HttpStatusCode.Conflict)
+		{
+			// Displays a validation error when the category title already exists.
+			CategoryTitleError = "A category with this title already exists.";
+		}
+		catch (HttpRequestException)
+		{
+			// Displays a general API error
+			SaveCategoryError = "Failed to create category. Please try again.";
+		}
+		catch (Exception)
+		{
+			// Handles unexpected errors
+			SaveCategoryError = "An unexpected error occurred. Please try again.";
+		}
+		finally
+		{
+			// Resets the saving state whether the operation succeeds or fails
+			IsSavingCategory = false;
+		}
+
+
+	}
+
+
+	// Removes validation errors related to category title input, as soon as the user starts correcting wrong values they had entered previously
+	private void OnCategoryTitleInput(ChangeEventArgs e)
+	{
+		NewCategoryTitle = e.Value?.ToString() ?? string.Empty;
+
+		CategoryTitleError = null;
+	}
+
+
+
+
+
+
+
+
+
+
+
+
+	/// <summary>
+	///  Logic related to adding "Edit Category" modal
+	/// </summary>
+
+	// Indicates whether the Edit Category modal is open
+	private bool IsEditCategoryModalOpen = false;
+
+	// Stores the ID of the category being edited
+	private int EditingCategoryId;
+
+	// Stores the updated category title
+	private string EditCategoryTitle = string.Empty;
+
+	// Stores validation error message
+	private string? EditCategoryTitleError;
+
+	// Indicates whether the update request is in progress
+	private bool IsUpdatingCategory = false;
+
+	// Stores an API error message
+	private string? UpdateCategoryError;
+
+
+	// Opens the Edit Category modal
+	private void OpenEditCategoryModal(CategoryResponse category)
+	{
+		// Stores the selected category ID
+		EditingCategoryId = category.CategoryId;
+
+		// Loads the current category title into the input
+		EditCategoryTitle = category.Title ?? string.Empty;
+
+		// Clears previous validation and API errors
+		EditCategoryTitleError = null;
+		UpdateCategoryError = null;
+
+		// Opens the modal
+		IsEditCategoryModalOpen = true;
+	}
+
+
+	// Closes the Edit Category modal
+	private void CloseEditCategoryModal()
+	{
+		IsEditCategoryModalOpen = false;
+	}
+
+
+	// Clears validation and API errors when the user edits the input
+	private void ClearEditCategoryErrors()
+	{
+		EditCategoryTitleError = null;
+		UpdateCategoryError = null;
+	}
+
+
+
+	// Validates the category title before sending the update request
+	private bool ValidateEditCategory()
+	{
+		// Checks whether the category title is empty or contains only whitespace.
+		if (string.IsNullOrWhiteSpace(EditCategoryTitle))
+		{
+			EditCategoryTitleError = "Category title is required.";
+			return false;
+		}
+
+
+		// Checks whether the category title exceeds the maximum allowed length.
+		if (EditCategoryTitle.Trim().Length > 100)
+		{
+			EditCategoryTitleError = "Category title cannot exceed 100 characters.";
+			return false;
+		}
+
+
+		// Clears the validation error when the title is valid.
+		EditCategoryTitleError = null;
+
+
+		return true;
+	}
+
+
+
+	// Updates an existing category by sending the form data to the API
+	private async Task UpdateCategory()
+	{
+		// Prevents multiple submission while a request is in progress
+		if (IsUpdatingCategory)
+		{
+			return;
+		}
+
+
+		// Stops the operation if the new category title is invalid.
+		if (!ValidateEditCategory())
+		{
+			return;
+		}
+
+
+		// Indicates that the edit category request has started.
+		IsUpdatingCategory = true;
+
+
+
+		// Clears any previous API error message.
+		UpdateCategoryError = null;
+
+
+		try
+		{
+			// Creates a request object containing the new category title
+			var request = new UpdateCategoryRequest
+			{
+				Title = EditCategoryTitle.Trim()
+			};
+
+			// Sends the update request to the Categories API
+			await CategoriesService.UpdateAsync(EditingCategoryId, request);
+
+			// Finds the category that was updated
+			var categoryIndex = CategoryList.FindIndex(
+				category => category.CategoryId == EditingCategoryId);
+
+			// Updates the category in the existing list
+			if (categoryIndex >= 0)
+			{
+				CategoryList[categoryIndex] = new CategoryResponse
+				{
+					CategoryId = EditingCategoryId,
+					Title = request.Title
+				};
+			}
+
+			// Closes the modal after successful update
+			CloseEditCategoryModal();
+		}
+		catch (HttpRequestException ex)
+		when (ex.StatusCode == HttpStatusCode.BadRequest)
+		{
+			UpdateCategoryError =
+				"The category title is invalid.";
+		}
+		catch (HttpRequestException ex)
+			when (ex.StatusCode == HttpStatusCode.Conflict)
+		{
+			EditCategoryTitleError =
+				"A category with this title already exists.";
+		}
+		catch (HttpRequestException)
+		{
+			UpdateCategoryError =
+				"Failed to update category. Please try again.";
+		}
+		catch (Exception)
+		{
+			UpdateCategoryError =
+				"An unexpected error occurred. Please try again.";
+		}
+		finally
+		{
+			// Resets the updating state
+			IsUpdatingCategory = false;
+		}
+
+
+	}
+
+
+
+
+
+	/// <summary>
+	///  Logic related to adding "Delete Category" modal
+	/// </summary>
+
+	// Indicates whether a delete request is currently in progress
+	private bool IsDeletingCategory = false;
+
+	// Stores an error message if category deletion fails
+	private string? DeleteCategoryError;
+
+	// Controls the visibility of the delete confirmation modal
+	private bool IsDeleteModalVisible = false;
+
+	// Stores the category selected for deletion
+	private CategoryResponse? SelectedCategory;
+
+
+	// Opens the delete confirmation modal
+	private void ShowDeleteConfirmation(CategoryResponse category)
+	{
+		SelectedCategory = category;
+		DeleteCategoryError = null;
+		IsDeleteModalVisible = true;
+	}
+
+
+	// Closes the delete confirmation modal
+	private void CloseDeleteConfirmation()
+	{
+		if (IsDeletingCategory)
+			return;
+
+		IsDeleteModalVisible = false;
+		SelectedCategory = null;
+	}
+
+
+	// Confirms the deletion of the selected category
+	private async Task ConfirmDelete()
+	{
+		if (SelectedCategory == null)
+			return;
+
+		int categoryId = SelectedCategory.CategoryId;
+
+		await DeleteCategory(categoryId);
+
+		if (DeleteCategoryError == null)
+		{
+			IsDeleteModalVisible = false;
+			SelectedCategory = null;
+		}
+	}
+
+
+
+	// Deletes an existing category through the Categories API
+	private async Task DeleteCategory(int categoryId)
+	{
+		// Prevents multiple delete requests at the same time
+		if (IsDeletingCategory)
+		{
+			return;
+		}
+
+		IsDeletingCategory = true;
+
+		DeleteCategoryError = null;
+
+		try
+		{
+			// Sends the delete request to the API
+			await CategoriesService.DeleteAsync(categoryId);
+
+			// Removes the deleted category from the existing list
+			CategoryList.RemoveAll(
+				category => category.CategoryId == categoryId);
+
+			// Adjusts the current page if it becomes empty after deletion
+			if (CurrentPage > TotalPages)
+			{
+				CurrentPage = TotalPages;
+			}
+		}
+		catch (HttpRequestException)
+		{
+			DeleteCategoryError =
+				"Failed to delete category. Please try again.";
+		}
+		catch (Exception)
+		{
+			DeleteCategoryError =
+				"An unexpected error occurred. Please try again.";
+		}
+		finally
+		{
+			IsDeletingCategory = false;
+		}
+	}
+
+
+
 
 } 
